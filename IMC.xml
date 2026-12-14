@@ -12614,5 +12614,213 @@
       </description>
     </field>
   </message>
+
+  <message id="2055" name="Tachograph Entry" abbrev="TachographEntry" source="ccu,vehicle" category="Vehicle Supervision">
+    <description>
+      One record of the tachograph journal: a service, a modification,
+      an error, a notice for the end customer or an event of the
+      tachograph itself. The journal is append-only: a record is never
+      changed or removed, a correction or an acknowledgement is a new
+      record that refers to the earlier one.
+
+      When a record is submitted with :ref:`TachographControl`, the
+      vehicle assigns the sequence number, the time, the origin, the
+      counters and the authentication code, and ignores the values the
+      sender wrote in those fields.
+    </description>
+    <field name="Sequence Number" abbrev="seq" type="uint32_t">
+      <description>
+        Position of the record in the journal, starting at 1. Assigned
+        by the vehicle and never reused.
+      </description>
+    </field>
+    <field name="Time" abbrev="time" type="fp64_t" unit="s">
+      <description>
+        The time when the vehicle stored the record. The number of
+        seconds is represented in Universal Coordinated Time (UTC) in
+        seconds since Jan 1, 1970.
+      </description>
+    </field>
+    <field name="Type" abbrev="type" type="uint8_t" unit="Enumerated" prefix="TET">
+      <description>
+        Type of record.
+      </description>
+      <value id="0" name="Service" abbrev="SERVICE">
+        <description>
+          A service was performed. The time and motor time to the next
+          service count from this record.
+        </description>
+      </value>
+      <value id="1" name="Modification" abbrev="MODIFICATION">
+        <description>
+          The system was modified (hardware or software).
+        </description>
+      </value>
+      <value id="2" name="Error" abbrev="ERROR">
+        <description>
+          An error or problem was detected, by a person or by the
+          onboard software.
+        </description>
+      </value>
+      <value id="3" name="Notice" abbrev="NOTICE">
+        <description>
+          A notice for the people who operate the system.
+        </description>
+      </value>
+      <value id="4" name="System" abbrev="SYSTEM">
+        <description>
+          An event of the tachograph itself, such as the journal being
+          created, migrated or recovered from an inconsistent state.
+        </description>
+      </value>
+    </field>
+    <field name="Flags" abbrev="flags" type="uint8_t" unit="Bitfield" prefix="TEF">
+      <description>
+        Record flags.
+      </description>
+      <value id="0x01" name="Customer" abbrev="CUSTOMER">
+        <description>
+          The record is meant to be shown to the end customer.
+        </description>
+      </value>
+      <value id="0x02" name="Acknowledgement" abbrev="ACK">
+        <description>
+          The record acknowledges the record given in 'Reference'.
+        </description>
+      </value>
+      <value id="0x04" name="Automatic" abbrev="AUTO">
+        <description>
+          The record was submitted by the onboard software. Set by
+          the vehicle.
+        </description>
+      </value>
+    </field>
+    <field name="Reference" abbrev="ref" type="uint32_t">
+      <description>
+        Sequence number of the earlier record this one refers to (the
+        record it corrects, closes or acknowledges), or 0 if none.
+      </description>
+    </field>
+    <field name="Origin" abbrev="origin" type="uint16_t">
+      <description>
+        IMC address of the system that submitted the record. Assigned
+        by the vehicle.
+      </description>
+    </field>
+    <field name="Author" abbrev="author" type="plaintext">
+      <description>
+        Name of the person or onboard entity that wrote the record.
+      </description>
+    </field>
+    <field name="Text" abbrev="text" type="plaintext">
+      <description>
+        Human-readable text of the record.
+      </description>
+    </field>
+    <field name="Counters" abbrev="counters" type="message" message-type="Tachograph">
+      <description>
+        The lifetime counters of the tachograph when the record was
+        stored. Assigned by the vehicle.
+      </description>
+    </field>
+    <field name="Authentication Code" abbrev="mac" type="rawdata">
+      <description>
+        Code that authenticates this record and, through it, every
+        record before it. Assigned by the vehicle.
+      </description>
+    </field>
+  </message>
+
+  <message id="2056" name="Tachograph Control" abbrev="TachographControl" source="ccu,vehicle" category="Vehicle Supervision">
+    <description>
+      Add records to the tachograph journal and retrieve them.
+    </description>
+    <field name="Request Identifier" abbrev="req_id" type="uint32_t">
+      <description>
+        Request identifier, chosen by the requester and repeated in the
+        reply.
+      </description>
+    </field>
+    <field name="Operation" abbrev="op" type="uint8_t" unit="Enumerated" prefix="TCOP">
+      <description>
+        Operation to perform.
+      </description>
+      <value id="0" name="Add" abbrev="ADD">
+        <description>
+          Append the record in 'Entries' to the journal. The reply
+          carries the record as it was stored.
+        </description>
+      </value>
+      <value id="1" name="Get" abbrev="GET">
+        <description>
+          Retrieve up to 'Count' records, starting at the sequence
+          number 'First', or the most recent 'Count' records if 'First'
+          is 0.
+        </description>
+      </value>
+      <value id="2" name="Reply" abbrev="REPLY">
+        <description>
+          Reply to an 'Add' or 'Get' operation.
+        </description>
+      </value>
+      <value id="3" name="Failure" abbrev="FAILURE">
+        <description>
+          The operation was not performed. 'Info' says why.
+        </description>
+      </value>
+    </field>
+    <field name="First" abbrev="first" type="uint32_t">
+      <description>
+        In a 'Get', the sequence number of the first record to
+        retrieve, or 0 for the most recent records. In a reply, the sequence number of the first record
+        in 'Entries'.
+      </description>
+    </field>
+    <field name="Count" abbrev="count" type="uint16_t">
+      <description>
+        In a 'Get', the maximum number of records to retrieve. In a
+        reply, the number of records in 'Entries'.
+      </description>
+    </field>
+    <field name="Total" abbrev="total" type="uint32_t">
+      <description>
+        In a reply, the number of records in the journal.
+      </description>
+    </field>
+    <field name="Integrity" abbrev="integrity" type="uint8_t" unit="Enumerated" prefix="TCI">
+      <description>
+        In a reply, the result of the vehicle's verification of the
+        stored counters and journal.
+      </description>
+      <value id="0" name="Intact" abbrev="INTACT">
+        <description>
+          Counters and journal are consistent.
+        </description>
+      </value>
+      <value id="1" name="Recovered" abbrev="RECOVERED">
+        <description>
+          An inconsistency was found and repaired from a redundant
+          copy. The journal has a record of it.
+        </description>
+      </value>
+      <value id="2" name="Tampered" abbrev="TAMPERED">
+        <description>
+          Counters or journal were changed or removed outside the
+          tachograph and could not be fully recovered.
+        </description>
+      </value>
+    </field>
+    <field name="Info" abbrev="info" type="plaintext">
+      <description>
+        Human-readable complementary information, such as the reason
+        of a failure.
+      </description>
+    </field>
+    <field name="Entries" abbrev="entries" type="message-list" message-type="TachographEntry">
+      <description>
+        The record to add, or the records retrieved.
+      </description>
+    </field>
+  </message>
   
 </messages>
