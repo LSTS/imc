@@ -12617,99 +12617,145 @@
 
   <message id="2055" name="Tachograph Entry" abbrev="TachographEntry" source="ccu,vehicle" category="Vehicle Supervision">
     <description>
-      One record of the tachograph journal: a service, a modification,
-      an error, a notice for the end customer or an event of the
-      tachograph itself. The journal is append-only: a record is never
-      changed or removed, a correction or an acknowledgement is a new
-      record that refers to the earlier one.
+      One record of a tachograph journal: a service, a modification, an
+      error, a notice, or an event of the journal itself.
 
-      When a record is submitted with :ref:`TachographControl`, the
-      vehicle assigns the sequence number, the time, the origin, the
+      The journal is kept by the system whose use it records, called
+      the keeper below: a vehicle keeps its own. It is append-only: a
+      record is never changed or removed. A correction, a closure or an
+      acknowledgement is a new record that refers to the earlier one
+      (see 'Relation').
+
+      Records are added and retrieved with :ref:`TachographControl`.
+      The keeper assigns the sequence number, the time, the origin, the
       counters and the authentication code, and ignores the values the
-      sender wrote in those fields.
+      sender wrote in those fields. Time and origin are fields rather
+      than taken from the header because records travel inside
+      :ref:`TachographControl` without a header of their own, and
+      because the authentication code covers the fields only.
     </description>
     <field name="Sequence Number" abbrev="seq" type="uint32_t">
       <description>
         Position of the record in the journal, starting at 1. Assigned
-        by the vehicle and never reused.
+        by the keeper and never reused, even if records are lost.
       </description>
     </field>
     <field name="Time" abbrev="time" type="fp64_t" unit="s">
       <description>
-        The time when the vehicle stored the record. The number of
-        seconds is represented in Universal Coordinated Time (UTC) in
-        seconds since Jan 1, 1970.
+        The time when the keeper stored the record, in Universal
+        Coordinated Time (UTC) in seconds since Jan 1, 1970. It is not
+        necessarily when the work the record describes was done: work
+        done while the keeper was switched off is stored when it is
+        next on, and 'Text' can say when it was done.
       </description>
     </field>
     <field name="Type" abbrev="type" type="uint8_t" unit="Enumerated" prefix="TET">
       <description>
-        Type of record.
+        Type of record. The journal is a maintenance history, not an
+        alarm channel: none of these types asks a console to alert an
+        operator.
       </description>
       <value id="0" name="Service" abbrev="SERVICE">
         <description>
-          A service was performed. The time and motor time to the next
-          service count from this record.
+          A full service of the system was performed. The time and
+          motor time to the next service count from this record. Work
+          on a single component is a 'Modification'.
         </description>
       </value>
       <value id="1" name="Modification" abbrev="MODIFICATION">
         <description>
-          The system was modified (hardware or software).
+          The system was modified, in hardware or software, or one of
+          its components was serviced or replaced.
         </description>
       </value>
       <value id="2" name="Error" abbrev="ERROR">
         <description>
-          An error or problem was detected, by a person or by the
-          onboard software.
+          A fault or problem was found, by a person or by the keeper's
+          own software.
         </description>
       </value>
       <value id="3" name="Notice" abbrev="NOTICE">
         <description>
-          A notice for the people who operate the system.
+          Information for the people who operate or maintain the
+          system, such as a limitation or a check to make before the
+          next use.
         </description>
       </value>
-      <value id="4" name="System" abbrev="SYSTEM">
+      <value id="4" name="Journal" abbrev="JOURNAL">
         <description>
-          An event of the tachograph itself, such as the journal being
-          created, migrated or recovered from an inconsistent state.
+          An event of the journal itself: the journal was created, or
+          the keeper's integrity check found copies missing, recovered
+          or tampered with (see 'Integrity' in
+          :ref:`TachographControl`). Written by the keeper only.
         </description>
       </value>
     </field>
     <field name="Flags" abbrev="flags" type="uint8_t" unit="Bitfield" prefix="TEF">
       <description>
-        Record flags.
+        Independent properties of the record.
       </description>
       <value id="0x01" name="Customer" abbrev="CUSTOMER">
         <description>
-          The record is meant to be shown to the end customer.
+          The record is meant to be shown to the end customer, and not
+          only to the people who service the system.
         </description>
       </value>
-      <value id="0x02" name="Acknowledgement" abbrev="ACK">
+      <value id="0x02" name="Automatic" abbrev="AUTO">
         <description>
-          The record acknowledges the record given in 'Reference'.
+          The record was written by the keeper's own software, not
+          submitted by another system. Set by the keeper.
         </description>
       </value>
-      <value id="0x04" name="Automatic" abbrev="AUTO">
+    </field>
+    <field name="Relation" abbrev="relation" type="uint8_t" unit="Enumerated" prefix="TER">
+      <description>
+        How this record relates to the earlier record given in
+        'Reference'.
+      </description>
+      <value id="0" name="None" abbrev="NONE">
         <description>
-          The record was submitted by the onboard software. Set by
-          the vehicle.
+          The record refers to no earlier record. 'Reference' is 0.
+        </description>
+      </value>
+      <value id="1" name="Corrects" abbrev="CORRECTS">
+        <description>
+          The record corrects the earlier record, which stays in the
+          journal as it was written.
+        </description>
+      </value>
+      <value id="2" name="Closes" abbrev="CLOSES">
+        <description>
+          The record closes the earlier record, such as the repair of
+          an error.
+        </description>
+      </value>
+      <value id="3" name="Acknowledges" abbrev="ACKNOWLEDGES">
+        <description>
+          A person acknowledges having read the earlier record, such as
+          a notice. This is not an acknowledgement of the protocol: the
+          reply to :ref:`TachographControl` says whether a request
+          succeeded.
         </description>
       </value>
     </field>
     <field name="Reference" abbrev="ref" type="uint32_t">
       <description>
-        Sequence number of the earlier record this one refers to (the
-        record it corrects, closes or acknowledges), or 0 if none.
+        Sequence number of the earlier record that 'Relation' refers
+        to, or 0 if 'Relation' is 'None'.
       </description>
     </field>
     <field name="Origin" abbrev="origin" type="uint16_t">
       <description>
-        IMC address of the system that submitted the record. Assigned
-        by the vehicle.
+        IMC address of the system that submitted the record, or of the
+        keeper for the records it wrote itself. Assigned by the keeper.
       </description>
     </field>
     <field name="Author" abbrev="author" type="plaintext">
       <description>
-        Name of the person or onboard entity that wrote the record.
+        Name of the person who wrote the record, such as the technician
+        who did a service, or of the onboard software that wrote it.
+        It is not the sending entity: one console is used by many
+        people.
       </description>
     </field>
     <field name="Text" abbrev="text" type="plaintext">
@@ -12717,38 +12763,65 @@
         Human-readable text of the record.
       </description>
     </field>
-    <field name="Counters" abbrev="counters" type="message" message-type="Tachograph">
+    <field name="Counters" abbrev="counters" type="message">
       <description>
-        The lifetime counters of the tachograph when the record was
-        stored. Assigned by the vehicle.
+        The keeper's lifetime usage counters when the record was
+        stored, in the message the keeper uses for them, such as
+        :ref:`Tachograph`. Assigned by the keeper.
       </description>
     </field>
     <field name="Authentication Code" abbrev="mac" type="rawdata">
       <description>
-        Code that authenticates this record and, through it, every
-        record before it. Assigned by the vehicle.
+        Code that authenticates this record and, through the chain,
+        every record before it. The keeper computes it with a key only
+        it holds, over the code of the previous record (zeros for the
+        first) and the fields of this record other than this one, so
+        changing, removing or reordering a record breaks the code of
+        every record after it. The algorithm is the keeper's: DUNE
+        uses HMAC-SHA512 truncated to 16 bytes. The sequence number
+        gives the position of a record; this code proves its content
+        and its order. Assigned by the keeper.
       </description>
     </field>
   </message>
 
   <message id="2056" name="Tachograph Control" abbrev="TachographControl" source="ccu,vehicle" category="Vehicle Supervision">
     <description>
-      Add records to the tachograph journal and retrieve them.
+      Add records to a tachograph journal and retrieve them (see
+      :ref:`TachographEntry`). A request is sent to the keeper of the
+      journal, which replies to the requester with the same
+      'Operation' and 'Request Identifier'. A requester that gets no
+      reply may repeat the request after a timeout of its choosing.
+
+      The journal is retrieved in pages, since a long journal does not
+      fit in one message. The keeper may return fewer records than
+      'Count' asks for, to keep the reply small enough to send (DUNE
+      returns at most 16). To read the whole journal, ask from
+      'First' 1, then from the sequence number after the last record
+      received, until a reply carries no records. A 'Get' with 'First'
+      0 and 'Count' 1 returns the last record, whose sequence number
+      says how far the journal goes.
     </description>
-    <field name="Request Identifier" abbrev="req_id" type="uint32_t">
+    <field name="Type" abbrev="type" type="uint8_t" unit="Enumerated" prefix="TCT">
       <description>
-        Request identifier, chosen by the requester and repeated in the
-        reply.
+        Request or reply.
       </description>
+      <value id="0" name="Request" abbrev="REQUEST"/>
+      <value id="1" name="Reply -- Success" abbrev="SUCCESS"/>
+      <value id="2" name="Reply -- Failure" abbrev="FAILURE">
+        <description>
+          The operation was not performed. 'Info' says why.
+        </description>
+      </value>
     </field>
     <field name="Operation" abbrev="op" type="uint8_t" unit="Enumerated" prefix="TCOP">
       <description>
-        Operation to perform.
+        Operation requested, repeated in the reply.
       </description>
       <value id="0" name="Add" abbrev="ADD">
         <description>
-          Append the record in 'Entries' to the journal. The reply
-          carries the record as it was stored.
+          Append the record in 'Entries', exactly one, to the journal.
+          A successful reply carries the record as it was stored.
         </description>
       </value>
       <value id="1" name="Get" abbrev="GET">
@@ -12758,39 +12831,37 @@
           is 0.
         </description>
       </value>
-      <value id="2" name="Reply" abbrev="REPLY">
-        <description>
-          Reply to an 'Add' or 'Get' operation.
-        </description>
-      </value>
-      <value id="3" name="Failure" abbrev="FAILURE">
-        <description>
-          The operation was not performed. 'Info' says why.
-        </description>
-      </value>
+    </field>
+    <field name="Request Identifier" abbrev="req_id" type="uint16_t">
+      <description>
+        Request identifier, chosen by the requester and repeated in the
+        reply.
+      </description>
     </field>
     <field name="First" abbrev="first" type="uint32_t">
       <description>
-        In a 'Get', the sequence number of the first record to
-        retrieve, or 0 for the most recent records. In a reply, the sequence number of the first record
-        in 'Entries'.
+        In a 'Get' request, the sequence number of the first record to
+        retrieve, or 0 for the most recent records. In a reply, the
+        sequence number of the first record in 'Entries', or 0 if there
+        are none.
       </description>
     </field>
     <field name="Count" abbrev="count" type="uint16_t">
       <description>
-        In a 'Get', the maximum number of records to retrieve. In a
-        reply, the number of records in 'Entries'.
-      </description>
-    </field>
-    <field name="Total" abbrev="total" type="uint32_t">
-      <description>
-        In a reply, the number of records in the journal.
+        In a 'Get' request, the maximum number of records to retrieve,
+        or 0 for as many as the keeper sends in one reply. In a reply,
+        the number of records in 'Entries'.
       </description>
     </field>
     <field name="Integrity" abbrev="integrity" type="uint8_t" unit="Enumerated" prefix="TCI">
       <description>
-        In a reply, the result of the vehicle's verification of the
-        stored counters and journal.
+        In a reply, the result of the integrity check the keeper made
+        when it last started, so that a console knows whether the
+        records and counters it reads can be trusted. The keeper
+        compares its redundant copies of the counters and the journal,
+        verifies the chain of authentication codes, and repairs what
+        it can. The result holds until the keeper restarts. What was
+        found stays in the journal as a 'Journal' record.
       </description>
       <value id="0" name="Intact" abbrev="INTACT">
         <description>
@@ -12799,14 +12870,14 @@
       </value>
       <value id="1" name="Recovered" abbrev="RECOVERED">
         <description>
-          An inconsistency was found and repaired from a redundant
-          copy. The journal has a record of it.
+          A copy was missing, behind or damaged and was repaired from
+          another copy. No authenticated data was lost.
         </description>
       </value>
       <value id="2" name="Tampered" abbrev="TAMPERED">
         <description>
-          Counters or journal were changed or removed outside the
-          tachograph and could not be fully recovered.
+          Authenticated counters or records were changed or removed
+          outside the keeper and could not be fully recovered.
         </description>
       </value>
     </field>
@@ -12818,7 +12889,7 @@
     </field>
     <field name="Entries" abbrev="entries" type="message-list" message-type="TachographEntry">
       <description>
-        The record to add, or the records retrieved.
+        The record to add, or the records retrieved, oldest first.
       </description>
     </field>
   </message>
